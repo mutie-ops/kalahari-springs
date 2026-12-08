@@ -12,6 +12,11 @@ extends CharacterBody2D
 ##   4. BUILDINGS: walks to a door and goes inside. Anything she is carrying is
 ##      left outside the door.
 ##   5. DIALOG: starts a Dialogic timeline when the player walks into InteractionArea.
+##   6. STOOPING: crouches (back to camera) while a water droplet meter fills or drains.
+##   7. SCRIPT CONTROL: a daily-plan script can take over with  directed = true  and then
+##      use  await walk_route(...)  and  await stoop(...)  one step at a time.
+##   8. DAILY PLANS: an NPC script can return a list of steps from _plan_for_today().
+##      The plan is chosen ONCE each morning and then runs step by step (see routine_npc.gd).
 ##
 ## Each NPC's own script (e.g. naledi_npc.gd) only overrides two small functions:
 ##   _choose_place() -> String    where is she right now? ""=outdoors, or a building id
@@ -23,6 +28,13 @@ enum Carry { NONE, BUCKET_EMPTY, BUCKET_FULL, ROLLER }
 const CARRY_SUFFIX := ["", "bucket_empty", "bucket_full", "roller"]
 
 enum Mode { STAND, ROUTE, TRANSIT, INSIDE }
+
+## A one-way route (or walk_route) has just ended.
+signal route_finished(route_name: String)
+## She finished walking to a door and went in ("enter"), or walked back out ("leave").
+signal transit_finished(kind: String, building_id: String)
+
+const STOOP_ANIM := "stoop_up"     # one animation, no carry suffix: the bucket is drawn into it
 
 # ── per-NPC settings (set in the Inspector) ────────────────────────
 @export var npc_id: String = ""                   # must match GameState.NPCS, e.g. "naledi"
@@ -42,6 +54,11 @@ var _mode: int = Mode.STAND
 var _carry: int = Carry.NONE
 var _facing: String = "down"
 var _dialog_open: bool = false
+var _player_in_range: Node = null   # Hope, while she is inside the InteractionArea
+var _talked_this_visit: bool = false
+var _talk_block_printed: bool = false
+const DEBUG_ROUTES := true          # prints the points of every door walk and walk_to; set false when done
+const DEBUG_TALK := true            # prints why a conversation did or didn't start; set false when done
 
 var _place: String = ""             # building she is inside ("" = outdoors)
 var _route_name: String = ""        # outdoor route she is on ("" = none)
@@ -53,6 +70,18 @@ var _pause_left: float = 0.0
 var _transit_kind: String = ""      # "enter" or "leave"
 var _transit_building: String = ""
 var _held_item: Carryable = null
+
+## While true, the clock and _choose_place()/_choose_route() leave her alone: a script
+## (the daily-plan runner) moves her step by step. start_new_day() sets it back to false.
+var directed: bool = false
+## Goes up by one every morning. A plan runner remembers the value it started with and
+## stops if it changes (so yesterday's plan can never act on today).
+var day_token: int = 0
+
+var _stooping: bool = false
+var _pose_hold: bool = false        # holding a looping pose (e.g. working at the stall)
+var _talk_locks: int = 0            # above 0 = the player can't start a conversation
+var _meter: WaterDropMeter = null
 
 var _home_pos: Vector2 = Vector2.ZERO
 var _last_pos: Vector2 = Vector2.ZERO
@@ -76,6 +105,23 @@ func _choose_place() -> String:
 
 func _choose_route() -> String:
 	return ""          # "" = stand still, otherwise the name of a node under Routes
+
+
+func _plan_for_today() -> Array[Callable]:
+	## Return a list of steps to run in order today, or [] to use the older
+	## _choose_place()/_choose_route() clock schedule. Called ONCE each morning.
+	return []
+
+
+func _home_building() -> String:
+	## The building she wakes up inside when she follows a plan.
+	return ""
+
+
+func _door_route_name(building_id: String) -> String:
+	## The route walked between the door of a building and the outdoors (forwards to go in,
+	## backwards to come out). Override to use a different name.
+	return "%s_to_%s" % [npc_id, building_id]
 
 
 # ── helpers for the NPC's own script ───────────────────────────────
@@ -103,17 +149,29 @@ func _ready() -> void:
 	_home_pos = global_position
 	_last_pos = global_position
 
+	_meter = WaterDropMeter.new()
+	add_child(_meter)
+
 	_area.body_entered.connect(_on_body_entered)
+	_area.body_exited.connect(_on_body_exited)
 	Dialogic.timeline_ended.connect(_on_dialog_ended)
 	if _clock != null and _clock.has_signal("hour_changed"):
 		_clock.hour_changed.connect(_on_hour_changed)
 
 	_play_anim("idle")
-	refresh.call_deferred()           # decide what to do once the whole level exists
+	_first_day.call_deferred()        # decide what to do once the whole level exists
 
 
 func _on_hour_changed(_hour: float) -> void:
 	refresh()
+
+
+func _first_day() -> void:
+	## When the game starts there has been no morning rollover yet.
+	if _plan_for_today().is_empty():
+		refresh()
+	else:
+		start_new_day()                 # treat game start as the morning
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -121,6 +179,8 @@ func _on_hour_changed(_hour: float) -> void:
 #  Call refresh() any time something changes (the clock calls it for you).
 # ══════════════════════════════════════════════════════════════════
 func refresh() -> void:
+	if directed:
+		return                              # a script is in charge today
 	if _mode == Mode.TRANSIT:
 		return                          # finish walking to/from the door first
 
@@ -144,6 +204,12 @@ func refresh() -> void:
 func start_new_day() -> void:
 	## Called by BuildingManager every morning while the screen is black.
 	## (level.gd resets all rollers and buckets separately, in level_reset().)
+	day_token += 1
+	_stooping = false
+	_pose_hold = false
+	_talk_locks = 0
+	if _meter != null:
+		_meter.cancel()
 	_points.clear()
 	_place = ""
 	_route_name = ""
@@ -155,7 +221,9 @@ func start_new_day() -> void:
 	_carry = starting_carry
 	_facing = start_facing
 	_mode = Mode.STAND
-	var want := _choose_place()
+	var plan := _plan_for_today()           # the ONE daily check: default routine or special day
+	directed = not plan.is_empty()
+	var want := _home_building() if directed else _choose_place()
 	if want != "" and _buildings != null and _buildings.npc_enter(self, want):
 		_place = want
 		_mode = Mode.INSIDE
@@ -163,6 +231,21 @@ func start_new_day() -> void:
 	else:
 		refresh()
 	_play_anim("idle")
+	if directed:
+		_run_plan.call_deferred(plan, day_token)
+
+
+func _run_plan(plan: Array[Callable], token: int) -> void:
+	## Runs the day's steps one after another. A new morning (day_token changes)
+	## ends yesterday's plan wherever it was.
+	for step in plan:
+		if day_token != token:
+			return
+		await step.call()
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -190,14 +273,36 @@ func on_carryable_reset(item) -> void:
 		_play_anim("idle")
 
 
-func _pick_up_item(item) -> void:
+func grab_item(item: Carryable) -> bool:
+	## Picks up an item she is standing next to, however far its marker is. True if it worked.
+	_pick_up_item(item, true)
+	return _held_item == item and item != null
+
+
+func fill_held_item() -> void:
+	if _held_item != null and is_instance_valid(_held_item):
+		_held_item.fill()
+		set_carry(_held_item.carry_code())
+	else:
+		_warn_once("fill_" + name, "%s: asked to fill an item but she isn't holding anything." % name)
+
+
+func empty_held_item() -> void:
+	if _held_item != null and is_instance_valid(_held_item):
+		_held_item.empty()
+		set_carry(_held_item.carry_code())
+	else:
+		_warn_once("empty_" + name, "%s: asked to empty an item but she isn't holding anything." % name)
+
+
+func _pick_up_item(item, ignore_reach: bool = false) -> void:
 	if _held_item != null:
 		_warn_once("hands_" + name, "%s: already holding something, so she can't pick up another item." % name)
 		return
 	if item == null or not is_instance_valid(item):
 		_warn_once("noitem_" + name, "%s: a PathPoint says pick_up_item but no Item is assigned on it." % name)
 		return
-	if item.global_position.distance_to(global_position) > pickup_reach:
+	if not ignore_reach and item.global_position.distance_to(global_position) > pickup_reach:
 		_warn_once("far_" + name, "%s: the item isn't within reach (someone may have moved it)." % name)
 		return
 	if not item.pick_up(self):
@@ -226,6 +331,8 @@ func _drop_item_outside(spot: Vector2) -> void:
 
 
 func _play_anim(type: String) -> void:
+	if _stooping or _pose_hold:
+		return                              # a held pose stays until it is released
 	var base := "%s_%s" % [type, _facing]
 	var suffix: String = CARRY_SUFFIX[_carry]
 	var anim := base if suffix == "" else base + "_" + suffix
@@ -243,6 +350,11 @@ func _play_anim(type: String) -> void:
 #  PHYSICS LOOP
 # ══════════════════════════════════════════════════════════════════
 func _physics_process(delta: float) -> void:
+	if _player_in_range != null and not _talked_this_visit:
+		_try_talk()                         # Hope arrived while she was busy: talk as soon as she can
+	if _stooping or _pose_hold:
+		velocity = Vector2.ZERO
+		return
 	if _dialog_open:
 		velocity = Vector2.ZERO
 		_play_anim("idle")
@@ -253,6 +365,7 @@ func _physics_process(delta: float) -> void:
 			if _follow_points(delta):
 				_mode = Mode.STAND          # a one-way route ended; she waits there
 				_play_anim("idle")
+				route_finished.emit(_route_name)
 		Mode.TRANSIT:
 			if _follow_points(delta):
 				_finish_transit()
@@ -382,17 +495,9 @@ func _run_action(point: Dictionary) -> void:
 		"put_down_item", "put_down_roller":
 			_put_down_item(point["pos"] + point["drop_offset"])
 		"fill_item":
-			if _held_item != null and is_instance_valid(_held_item):
-				_held_item.fill()
-				set_carry(_held_item.carry_code())
-			else:
-				_warn_once("fill_" + name, "%s: a PathPoint says fill_item but she isn't holding anything." % name)
+			fill_held_item()
 		"empty_item":
-			if _held_item != null and is_instance_valid(_held_item):
-				_held_item.empty()
-				set_carry(_held_item.carry_code())
-			else:
-				_warn_once("empty_" + name, "%s: a PathPoint says empty_item but she isn't holding anything." % name)
+			empty_held_item()
 
 
 func _build_points(route: Node, reverse: bool) -> Array[Dictionary]:
@@ -442,6 +547,136 @@ func _get_routes_root() -> Node:
 
 
 # ══════════════════════════════════════════════════════════════════
+#  SCRIPT-CONTROLLED ACTIONS  (used by the daily-plan runner)
+#  These are for scripts that set  directed = true.  Use them with  await.
+# ══════════════════════════════════════════════════════════════════
+func walk_route(route_name: String, reverse: bool = false) -> void:
+	## Walks a route once (backwards if reverse = true) and returns when she arrives.
+	## Backwards walks ignore the pauses, facings and actions on the points.
+	var node := _find_route(route_name)
+	if node == null:
+		_warn_once("route_" + route_name, "%s: no route called '%s' under Routes in the level." % [name, route_name])
+		return
+	var pts := _build_points(node, reverse)
+	if pts.is_empty():
+		_warn_once("empty_" + route_name, "%s: route '%s' has no Marker2D children." % [name, route_name])
+		return
+	_route_name = route_name
+	_points = pts
+	_route_mode = NpcRoute.Mode.ONCE
+	_begin_walk(Mode.ROUTE)
+	await route_finished
+
+
+func route_start_position(route_name: String) -> Vector2:
+	## The first point of a route, or Vector2.INF if the route is missing or empty.
+	var pts := _build_points(_find_route(route_name), false)
+	if pts.is_empty():
+		return Vector2.INF
+	return pts[0]["pos"]
+
+
+func walk_to(target: Vector2) -> void:
+	## Walks in a straight line to a spot and returns when she gets there.
+	if target == Vector2.INF or global_position.distance_to(target) <= 3.0:
+		return
+	var pts: Array[Dictionary] = [{
+		"pos": target, "pause": 0.0, "face": "",
+		"action": "none", "carry": 0, "item": null, "drop_offset": Vector2.ZERO,
+	}]
+	_route_name = ""
+	if DEBUG_ROUTES:
+		print("%s: walk_to %s (straight line) from %s" % [name, target, global_position])
+	_points = pts
+	_route_mode = NpcRoute.Mode.ONCE
+	_begin_walk(Mode.ROUTE)
+	await route_finished
+
+
+func _points_text(pts: Array) -> String:
+	var parts: PackedStringArray = []
+	for p in pts:
+		parts.append(str(p["pos"]))
+	return " -> ".join(parts)
+
+
+func stoop(filling: bool, duration: float = -1.0) -> void:
+	## Crouches with her back to the camera while the droplet meter runs, then stands.
+	## filling = true: the droplet fills (at the spring).  false: it drains (at home).
+	## The meter size follows what she carries: roller = large, anything else = small.
+	## It does NOT change the water in her item: call fill_held_item() / empty_held_item()
+	## afterwards. During the stoop the player cannot start a conversation with her.
+	if _stooping:
+		return
+	while _dialog_open:
+		await get_tree().process_frame      # never cut off a conversation
+	_stooping = true
+	lock_talk()
+	velocity = Vector2.ZERO
+	_facing = "up"
+	if _sprite.sprite_frames.has_animation(STOOP_ANIM):
+		_sprite.play(STOOP_ANIM)
+	else:
+		_warn_once("stoop_" + name, "%s: no '%s' animation in her SpriteFrames." % [name, STOOP_ANIM])
+	var size := WaterDropMeter.Size.ROLLER if _carry == Carry.ROLLER else WaterDropMeter.Size.BUCKET
+	await _meter.run(size, filling, duration)
+	_stooping = false
+	unlock_talk()
+	_play_anim("idle")
+
+
+func hold_pose(anim: String) -> void:
+	## Plays a looping animation (e.g. working at the stall) until release_pose().
+	velocity = Vector2.ZERO
+	if _sprite.sprite_frames.has_animation(anim):
+		_pose_hold = true
+		_sprite.play(anim)
+	else:
+		_warn_once("pose_" + anim, "%s: no '%s' animation in her SpriteFrames, standing instead." % [name, anim])
+		_play_anim("idle")
+
+
+func release_pose() -> void:
+	_pose_hold = false
+	_play_anim("idle")
+
+
+func leave_building() -> void:
+	## Walks out of the building she is in, along her '<id>_to_<building>' route backwards,
+	## and returns when she is outside.
+	if _place == "":
+		return
+	_leave_building()
+	if _mode == Mode.TRANSIT:
+		await transit_finished
+
+
+func enter_building(building_id: String) -> void:
+	## Walks the '<id>_to_<building>' route to the door and goes in. Returns when she is inside.
+	if _place == building_id:
+		return
+	if _start_walk_into(building_id):
+		await transit_finished
+
+
+func is_stooping() -> bool:
+	return _stooping
+
+
+func lock_talk() -> void:
+	## Stops the player starting a conversation. Every lock_talk() needs an unlock_talk().
+	_talk_locks += 1
+
+
+func unlock_talk() -> void:
+	_talk_locks = maxi(_talk_locks - 1, 0)
+
+
+func can_talk() -> bool:
+	return _talk_locks == 0
+
+
+# ══════════════════════════════════════════════════════════════════
 #  GOING INTO / OUT OF BUILDINGS  (needs BuildingManager)
 # ══════════════════════════════════════════════════════════════════
 func _start_walk_into(building_id: String) -> bool:
@@ -451,7 +686,7 @@ func _start_walk_into(building_id: String) -> bool:
 	if door == null or door.interior_scene == null:
 		_warn_once("door_" + building_id, "%s: can't go into '%s'. Is its door placed with an Interior Scene filled in?" % [name, building_id])
 		return false
-	var pts := _build_points(_find_route("%s_to_%s" % [npc_id, building_id]), false)
+	var pts := _build_points(_find_route(_door_route_name(building_id)), false)
 	pts.append({
 		"pos": door.get_exit_position(), "pause": 0.0, "face": "",
 		"action": "none", "carry": 0, "item": null, "drop_offset": Vector2.ZERO,
@@ -473,11 +708,14 @@ func _leave_building() -> void:
 		_mode = Mode.STAND
 		refresh()
 		return
-	var pts := _build_points(_find_route("%s_to_%s" % [npc_id, id]), true)
+	var pts := _build_points(_find_route(_door_route_name(id)), true)
 	if pts.is_empty():
+		_warn_once("leave_" + id, "%s: no points in route '%s', so she steps out and stops at the door." % [name, _door_route_name(id)])
 		_mode = Mode.STAND
 		refresh()
 		return
+	if DEBUG_ROUTES:
+		print("%s: leaving %s, walking %d points in this order: %s" % [name, id, pts.size(), _points_text(pts)])
 	_points = pts
 	_route_mode = NpcRoute.Mode.ONCE
 	_transit_kind = "leave"
@@ -488,7 +726,7 @@ func _leave_building() -> void:
 func _finish_transit() -> void:
 	velocity = Vector2.ZERO
 	_route_name = ""
-	if _transit_kind == "enter" and _choose_place() == _transit_building:
+	if _transit_kind == "enter" and (directed or _choose_place() == _transit_building):
 		var spot := global_position + door_drop_offset
 		var door = _buildings.get_door(_transit_building) if _buildings != null else null
 		if door != null:
@@ -507,6 +745,7 @@ func _finish_transit() -> void:
 		# to the door (so there is no point going in just to come straight out).
 		_mode = Mode.STAND
 		_play_anim("idle")
+	transit_finished.emit(_transit_kind, _transit_building)
 	_transit_building = ""
 	refresh()                           # the clock may have moved on while she walked
 
@@ -515,14 +754,45 @@ func _finish_transit() -> void:
 #  DIALOG
 # ══════════════════════════════════════════════════════════════════
 func _on_body_entered(body: Node) -> void:
-	if _dialog_open or not body.is_in_group(player_group):
+	if not body.is_in_group(player_group):
+		return
+	_player_in_range = body
+	_talked_this_visit = false              # a new visit: she may talk once
+	_talk_block_printed = false
+	if DEBUG_TALK:
+		print("%s: Hope came within talking range." % name)
+	_try_talk()
+
+
+func _on_body_exited(body: Node) -> void:
+	if body == _player_in_range:
+		_player_in_range = null
+		_talked_this_visit = false
+
+
+func _try_talk() -> void:
+	## Starts the conversation if she is free. If she is busy (stooping, locked, already
+	## talking) it is tried again every physics frame until Hope leaves her range.
+	if _player_in_range == null or _talked_this_visit:
+		return
+	if _talk_locks > 0 and not _stooping:
+		push_warning("%s: a talk lock was left on (%d). Clearing it." % [name, _talk_locks])
+		_talk_locks = 0                     # only stoop() uses locks, so this is a leak
+	if _dialog_open or _talk_locks > 0 or _stooping:
+		if DEBUG_TALK and not _talk_block_printed:
+			_talk_block_printed = true
+			print("%s: can't talk yet (dialog_open=%s, locks=%d, stooping=%s). Will retry." % [name, _dialog_open, _talk_locks, _stooping])
 		return
 	if dialog_timeline == "":
-		_warn_once("timeline", "%s: no dialog_timeline set." % name)
+		push_warning("%s: no dialog_timeline set, so there is nothing to start." % name)
+		_talked_this_visit = true
 		return
+	_talked_this_visit = true
 	_dialog_open = true
 	velocity = Vector2.ZERO
 	_play_anim("idle")
+	if DEBUG_TALK:
+		print("%s: starting timeline '%s'." % [name, dialog_timeline])
 	await get_tree().create_timer(talk_delay).timeout
 	Dialogic.start(dialog_timeline)
 

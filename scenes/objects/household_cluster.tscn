@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://xtow4ihal2xl"]
+
+[ext_resource type="Script" uid="uid://bg6wrtyerfwqy" path="res://scripts/household_water.gd" id="1_380kk"]
+[ext_resource type="Texture2D" uid="uid://cvoskh28pq2nv" path="res://graphics/objects/bucket-cluster-01.png" id="2_jxgqp"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_ddahg"]
+radius = 16.0
+
+[node name="Area2D" type="Area2D" unique_id=2121461709]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("1_380kk")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2000209198]
+shape = SubResource("CircleShape2D_ddahg")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1790168505]
+texture = ExtResource("2_jxgqp")
+
+[node name="BucketSpot" type="Marker2D" parent="." unique_id=1642543039]
+position = Vector2(17, 8)

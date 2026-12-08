@@ -22,6 +22,7 @@ var raining: bool:
 @export var rain_color: Color
 @export var volume_curve: Curve
 @export_group("Clock")
+@export var day_length_seconds: float = 360.0
 @export var day_start_hour: float = 6.0      # the day begins at 6 a.m.
 @export var day_end_hour: float = 24.0       # ...and ends at midnight
 var _day_over := false         # the DayTimer ran out
@@ -38,15 +39,25 @@ const MACHINE_PREVIEW_TEXTURES = {
 func _ready() -> void:
 	# 1. CUTSCENE INTERCEPT: If it's a new game, jump to the cutscene immediately
 	if not GameState.first_launch_complete:
+		if SaveManager.try_continue():
+			return   # load_game() swaps the scene; the reloaded level continues normally
 		get_tree().change_scene_to_file("res://scenes/levels/CutsceneHopeArrives.tscn")
-		return # Stop running the rest of _ready()		
+		return
 
 	# 2. NORMAL STARTUP: This only runs if the cutscene is already finished
 	Data.forecast_rain = [true, false].pick_random()
 	for character in get_tree().get_nodes_in_group('Characters'):
 		character.connect('open_shop', open_shop)
-	$Timers/DayTimer.timeout.connect(_on_day_timer_timeout)
-	GameClock.hour = day_start_hour
+	# $Timers/DayTimer.timeout.connect(_on_day_timer_timeout)
+	# GameClock.hour = day_start_hour
+	GameClock.configure(day_start_hour, day_end_hour, day_length_seconds)
+	GameClock.day_time_expired.connect(_on_day_time_expired)
+	GameClock.start_day()
+	
+	if SaveManager.wake_at_home_on_load:
+		SaveManager.wake_at_home_on_load = false
+		await get_tree().process_frame
+		BuildingManager._wake_at_home()
 	
 	
 func _on_player_tool_use(tool: Enum.Tool, pos: Vector2) -> void:
@@ -129,8 +140,11 @@ func _on_player_close_shop() -> void:
 
 
 
-func _process(_delta: float) -> void:
-	var daytime_point = 1 - ($Timers/DayTimer.time_left / $Timers/DayTimer.wait_time)
+func _process(delta: float) -> void:
+	# var daytime_point = 1 - ($Timers/DayTimer.time_left / $Timers/DayTimer.wait_time)
+	GameClock.advance(delta)
+	var daytime_point: float = GameClock.day_progress
+
 	var color = daytime_color.sample(daytime_point).lerp(rain_color, 0.5 if raining else 0.0)
 	$Music/BGMusic.volume_db = volume_curve.sample(daytime_point)
 	$Overlay/DayTimeColor.color = color
@@ -140,8 +154,7 @@ func _process(_delta: float) -> void:
 	$Overlay/MachinePreviewSprite.position = player.get_machine_coord() + MACHINE_PREVIEW_TEXTURES[player.current_machine]['offset']
 	
 	# NEW: drive the village clock from the DayTimer
-	if not _day_over:
-		GameClock.hour = day_start_hour + daytime_point * (day_end_hour - day_start_hour) + GameClock.debug_offset
+	# if not _day_over: GameClock.hour = day_start_hour + daytime_point * (day_end_hour - day_start_hour) + GameClock.debug_offset
 	_try_end_day()
 
 
@@ -163,9 +176,8 @@ func level_reset():
 	var passed_out := _day_ending
 	_day_over = false
 	_day_ending = false
-	GameClock.debug_offset = 0.0
-	GameClock.hour = day_start_hour
-	# GameState.start_new_day()   # <- see the note below before turning this on
+	GameClock.start_day()
+	GameState.start_new_day()
 	BuildingManager.start_new_day(passed_out)
 	
 	for plant in get_tree().get_nodes_in_group('Plants'):
@@ -178,7 +190,7 @@ func level_reset():
 	
 	$Overlay/CanvasLayer/PlantInfoContainer.update_all()
 	
-	$Timers/DayTimer.start()
+	# $Timers/DayTimer.start()
 	for object in get_tree().get_nodes_in_group('Objects'):
 		if 'reset' in object:
 			object.reset()
@@ -228,13 +240,15 @@ func open_shop(shop_type: Enum.Shop):
 	$Overlay/CanvasLayer/ShopUI.reveal(shop_type)
 	player.current_state = Enum.State.SHOP
 
-func _on_day_timer_timeout() -> void:
+func _on_day_time_expired() -> void:
+	print("DAY EXPIRED")
 	_day_over = true
-	GameClock.hour = day_end_hour - 0.01      # freeze the clock at 11:59 p.m.
-
 
 func _try_end_day() -> void:
 	## Called every frame. Once the day is over, waits for a safe moment, then puts Hope to bed.
+	if _day_over and not _day_ending and not _restarting and Engine.get_frames_drawn() % 120 == 0:
+		print("DAY-END WAITING: timeline=", Dialogic.current_timeline, " busy=", BuildingManager.is_busy(), " can_move=", player.can_move, " state=", player.current_state)
+	
 	if not _day_over or _day_ending or _restarting:
 		return
 	if Dialogic.current_timeline != null:
@@ -256,3 +270,4 @@ func _try_end_day() -> void:
 func _day_restart_finished() -> void:
 	_restarting = false
 	player.frozen = false
+	SaveManager.save_game(SaveManager.AUTOSAVE_SLOT)

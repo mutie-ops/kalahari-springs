@@ -6,11 +6,29 @@
 
 [node name="NPCNaledi" unique_id=386603033 instance=ExtResource("1_05m4b")]
 script = ExtResource("2_qwe3d")
+home_building = "naledi_homestead"
+household_id = ""
+wake_hour = 8.0
+fetch_cutoff_hour = 15.0
+work_end_hour = 19.0
+cluster_to_home = "naledi_to_naledi_homestead"
+route_to_spring = "naledi_cluster_to_basin"
+route_to_work = "naledi_cluster_to_market"
+route_patrol = "naledi_stall_to_stall"
+check_pause = 3.0
+recheck_pause = 1.0
+full_pause = 1.0
+work_anim = "work"
 npc_id = "naledi"
 dialog_timeline = "naledi_router"
-start_facing = "left"
-door_drop_offset = Vector2(-16, 16)
+walk_speed = 30.0
+start_facing = "down"
+starting_carry = 0
+player_group = &"hope"
+talk_delay = 0.3
+pickup_reach = 48.0
+door_drop_offset = Vector2(16, 8)
 
 [node name="AnimatedSprite2D" parent="." index="0" unique_id=87035413]
 sprite_frames = ExtResource("3_buhal")
-animation = &"stoop_up"
+animation = &"idle_up_roller"

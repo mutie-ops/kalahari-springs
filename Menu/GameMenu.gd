@@ -461,7 +461,7 @@ func _refresh_save_load_tab(panel: PanelContainer, is_save_mode: bool) -> void:
 	slot_vbox.add_theme_constant_override("separation", 10)
 	scroll.add_child(slot_vbox)
 	
-	for i in range(1, 11):
+	for i in range(1 if is_save_mode else 0, 11):
 		var save_meta = SaveManager.get_save_metadata(i)
 		var has_save = not save_meta.is_empty()
 		
@@ -495,11 +495,11 @@ func _refresh_save_load_tab(panel: PanelContainer, is_save_mode: bool) -> void:
 		details_vbox.add_child(time_label)
 		
 		if has_save:
-			slot_title.text = "Slot %d: Chapter %s - Day %s" % [i, save_meta.get("chapter", 0), save_meta.get("day", 0)]
+			slot_title.text = "%s: Chapter %s - Day %s" % [_slot_name(i), save_meta.get("chapter", 0), save_meta.get("day", 0)]
 			slot_title.add_theme_color_override("font_color", GOLD_TEXT_COLOR)
 			time_label.text = "Saved: " + save_meta.get("timestamp", "Unknown time")
 		else:
-			slot_title.text = "Slot %d: --- EMPTY ---" % i
+			slot_title.text = "%s: --- EMPTY ---" % _slot_name(i)
 			slot_title.add_theme_color_override("font_color", NORMAL_TEXT_COLOR)
 			time_label.text = "No save data."
 			
@@ -569,6 +569,9 @@ func _refresh_save_load_tab(panel: PanelContainer, is_save_mode: bool) -> void:
 		hint_label.text = "Select a slot above."
 		hint_label.add_theme_color_override("font_color", NORMAL_TEXT_COLOR)
 		action_hbox.add_child(hint_label)
+
+func _slot_name(slot_index: int) -> String:
+	return "Autosave" if slot_index == 0 else "Slot %d" % slot_index
 
 func _on_slot_selected(panel: PanelContainer, is_save_mode: bool, slot_index: int) -> void:
 	current_selected_slot = slot_index

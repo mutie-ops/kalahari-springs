@@ -1,31 +1,40 @@
-extends NpcBase
-## Naledi's own rules. Everything else (walking, carrying, doors, dialog) lives in npc_base.gd.
+extends RoutineNpc
+## Naledi's own rules. The walking, stooping, fetching and working are all in
+## routine_npc.gd and npc_base.gd; this file only decides WHICH steps she does today.
 ##
 ## Inspector settings on her scene:
-##   npc_id = naledi          dialog_timeline = naledi_router
-##   start_facing = left      starting_carry = Bucket Full   (change to taste)
-##
-## The route names below must match nodes under  Routes  in the level.
-## (Example times only. Change them to suit the story.)
+##   npc_id = naledi            dialog_timeline = naledi_router
+##   home_building = naledi_homestead
+##   container = (the BucketNaledi node in the level)
+##   starting_carry = None      (she picks up her bucket herself)
 
 
-func _choose_place() -> String:
-	## "" = outdoors. Otherwise the Building Id of the place she is inside.
-	if hour_between(12.0, 13.0) or hour_between(19.0, 24.0):
-		return "naledi_homestead"
-	return ""
+func _plan_for_today() -> Array[Callable]:
+	## The ONE check each morning: special day, or the ordinary routine?
+	var special := _special_plan()
+	if not special.is_empty():
+		return special
+	return _default_plan()
 
 
-func _choose_route() -> String:
-	## Checked top to bottom. The FIRST rule that matches wins, so put the
-	## most specific rules (quests, milestones, seasons) at the top.
+func _default_plan() -> Array[Callable]:
+	var plan: Array[Callable] = [
+		step_wait_until.bind(wake_hour),
+		step_leave_home,
+		step_fetch_water,
+		step_walk_to_work,
+		step_patrol_until.bind(work_end_hour),     # or step_work_until for a stationary job
+		step_go_home,
+	]
+	return plan
 
-	# --- special cases go here, e.g. (needs hooking up to GameState) ---
-	# if <quest "bring the roller" is active>:   return "naledi_roller_run"
-	# if <it is the rainy season>:               return "naledi_rainy_loop"
-	# if <milestone "well repaired" reached>:    return "naledi_new_well_loop"
 
-	# --- time of day ---
-	if hour_between(6.0, 9.0):
-		return "naledi_fetch_water"       # bucket route (empty -> full -> empty)
-	return "naledi_village_loop"          # ordinary loop
+func _special_plan() -> Array[Callable]:
+	## Return a list built from the same steps on a special day, e.g. a day that still
+	## starts with water but then goes somewhere else:
+	##   if <it is a special day>:
+	##       var plan: Array[Callable] = [
+	##           step_wait_until.bind(8.0), step_leave_home, step_fetch_water,
+	##           step_go_to_the_gathering_tree, ...]
+	##       return plan
+	return []

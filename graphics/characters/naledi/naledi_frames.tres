@@ -741,7 +741,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"idle_down_bucket_empty",
-"speed": 5.0
+"speed": 2.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -752,7 +752,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"idle_down_bucket_full",
-"speed": 5.0
+"speed": 2.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -763,7 +763,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"idle_down_roller",
-"speed": 5.0
+"speed": 2.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -785,7 +785,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"idle_left_bucket_empty",
-"speed": 5.0
+"speed": 2.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -796,7 +796,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"idle_left_bucket_full",
-"speed": 5.0
+"speed": 2.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -807,7 +807,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"idle_left_roller",
-"speed": 5.0
+"speed": 2.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -829,7 +829,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"idle_right_bucket_empty",
-"speed": 5.0
+"speed": 2.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -840,7 +840,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"idle_right_bucket_full",
-"speed": 5.0
+"speed": 2.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -851,7 +851,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"idle_right_roller",
-"speed": 5.0
+"speed": 2.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -873,7 +873,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"idle_up_bucket_empty",
-"speed": 5.0
+"speed": 2.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -884,7 +884,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"idle_up_bucket_full",
-"speed": 5.0
+"speed": 2.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -967,7 +967,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk_down_bucket_empty",
-"speed": 5.0
+"speed": 9.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -999,7 +999,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk_down_bucket_full",
-"speed": 5.0
+"speed": 9.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -1031,7 +1031,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk_down_roller",
-"speed": 5.0
+"speed": 9.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -1095,7 +1095,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk_left_bucket_empty",
-"speed": 5.0
+"speed": 9.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -1127,7 +1127,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk_left_bucket_full",
-"speed": 5.0
+"speed": 9.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -1159,7 +1159,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk_left_roller",
-"speed": 5.0
+"speed": 9.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -1223,7 +1223,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk_right_bucket_empty",
-"speed": 5.0
+"speed": 9.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -1255,7 +1255,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk_right_bucket_full",
-"speed": 5.0
+"speed": 9.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -1287,7 +1287,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk_right_roller",
-"speed": 5.0
+"speed": 9.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -1351,7 +1351,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk_up_bucket_empty",
-"speed": 5.0
+"speed": 9.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -1383,7 +1383,7 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk_up_bucket_full",
-"speed": 5.0
+"speed": 9.0
 }, {
 "frames": [{
 "duration": 1.0,
@@ -1415,5 +1415,5 @@ animations = [{
 }],
 "loop": true,
 "name": &"walk_up_roller",
-"speed": 5.0
+"speed": 9.0
 }]

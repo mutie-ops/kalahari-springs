@@ -346,6 +346,20 @@ func start_new_day() -> void:
 	day_started.emit(day, chapter)
 
 # ══════════════════════════════════════════════════════════════
+# HOUSEHOLD WATER
+# Litres of water on hand in each household, keyed by building id.
+# Saved automatically (get_save_dict saves every script variable).
+# ══════════════════════════════════════════════════════════════
+
+var household_water: Dictionary = {}
+
+func household_water_get(id: String, default_liters: float = 0.0) -> float:
+	return float(household_water.get(id, default_liters))
+
+func household_water_set(id: String, liters: float) -> void:
+	household_water[id] = maxf(liters, 0.0)
+
+# ══════════════════════════════════════════════════════════════
 # QUEST FLAGS — "inactive" / "active" / "complete"
 # ⚠ Parent quests keep the _main suffix. Do not strip it.
 # ══════════════════════════════════════════════════════════════

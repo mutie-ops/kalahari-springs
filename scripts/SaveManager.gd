@@ -3,6 +3,21 @@ extends Node
 
 var pending_player_data: Dictionary = {}
 
+const AUTOSAVE_SLOT := 0
+var _startup_load_tried := false
+var wake_at_home_on_load := false
+
+func has_save(slot: int) -> bool:
+	return FileAccess.file_exists(_get_save_path(slot))
+
+func try_continue() -> bool:
+	## Called once per session by level.gd. Returns true if a load was started.
+	if _startup_load_tried or not has_save(AUTOSAVE_SLOT):
+		return false
+	_startup_load_tried = true
+	load_game(AUTOSAVE_SLOT)
+	return true
+
 # Generates a unique file path for each of the 10 slots
 func _get_save_path(slot: int) -> String:
 	return "user://kalahari_save_%d.json" % slot
@@ -39,8 +54,14 @@ func load_game(slot: int) -> void:
 	if error == OK:
 		var data = json.data
 		if data.has("game_state"): GameState.load_from_dict(data["game_state"])
-		if data.has("player_data"): pending_player_data = data["player_data"]
-		if data.has("current_scene"): get_tree().change_scene_to_file(data["current_scene"])
+		if data.has("player_data") and not data["player_data"].is_empty():
+			pending_player_data = data["player_data"]
+			pending_player_data["has_hippo_roller"] = false   # a loaded game starts a fresh 6am morning
+		wake_at_home_on_load = true
+		var scene_path: String = data.get("current_scene", "res://scenes/levels/level.tscn")
+		if "Cutscene" in scene_path:
+			scene_path = "res://scenes/levels/level.tscn"
+		get_tree().change_scene_to_file(scene_path)
 	else:
 		print("Failed to parse save file.")
 

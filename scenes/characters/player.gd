@@ -24,6 +24,9 @@ var current_machine_index: int
 }
 
 var has_hippo_roller: bool = false
+# True while Hope is crouched at the spring (or a household cluster) with the droplet meter running.
+var stooping: bool = false
+var _meter: WaterDropMeter = null
 # NEW: the roller (or other item) Hope is carrying. Its water lives ON the item,
 # so current_water / max_water below are just a copy of it for the HUD.
 var held_item: Carryable = null
@@ -54,23 +57,27 @@ signal water_updated(new_amount: float)
 
 func _ready() -> void:
 	add_to_group("player")
+	_meter = WaterDropMeter.new()
+	add_child(_meter)
 	# If we just loaded a game, apply the pending data
 	if not SaveManager.pending_player_data.is_empty():
-		load_from_dict(SaveManager.pending_player_data)
-		global_position = Vector2(
-			SaveManager.pending_player_data["pos_x"], 
-			SaveManager.pending_player_data["pos_y"]
-		)
-		# Clear it so it doesn't accidentally trigger on normal map transitions
+		var d: Dictionary = SaveManager.pending_player_data
+		load_from_dict(d)
+		if d.has("pos_x") and d.has("pos_y"):
+			global_position = Vector2(d["pos_x"], d["pos_y"])
 		SaveManager.pending_player_data = {}
-	
-	
 
 #Saving Player information
 func get_save_dict() -> Dictionary:
+	var pos := global_position
+	# Never save a position inside a parked interior (x ≈ 20000); use the home door instead.
+	if pos.x >= BuildingManager.INTERIOR_ORIGIN_X - 1000.0:
+		var door = BuildingManager.get_door(BuildingManager.HOME_BUILDING_ID)
+		if door != null:
+			pos = door.get_exit_position()
 	return {
-		"pos_x": global_position.x,
-		"pos_y": global_position.y,
+		"pos_x": pos.x,
+		"pos_y": pos.y,
 		"has_hippo_roller": has_hippo_roller,
 		"current_water": current_water,
 		"held_item_id": held_item.item_id if held_item != null else ""
@@ -99,7 +106,7 @@ func _physics_process(_delta: float) -> void:
 
 	match current_state:
 		Enum.State.DEFAULT:
-			if can_move:
+			if can_move and not stooping:
 				get_basic_input()
 				move()
 				animate()
@@ -349,11 +356,17 @@ func _restore_held_roller(saved_water: float, wanted_id: String = "") -> void:
 	current_water = saved_water
 	water_updated.emit(current_water)
 
+func _set_roller_blend_positions() -> void:
+	var p := Vector2(round(last_direction.x), round(last_direction.y))
+	if p == Vector2.ZERO:
+		p = Vector2(0, 1)               # facing down
+	$Animation/AnimationTree.set("parameters/MoveStateMachine/RollerIdle/blend_position", p)
+	$Animation/AnimationTree.set("parameters/MoveStateMachine/RollerWalk/blend_position", p)
 
 func equip_hippo_roller() -> void:
 	has_hippo_roller = true
+	_set_roller_blend_positions()
 	hippo_roller_equipped.emit()
-	
 	
 	# Find the menu and add the item to the inventory
 	var menu = get_tree().get_first_node_in_group("GameMenu")
@@ -372,6 +385,30 @@ func drop_hippo_roller() -> void:
 	var dropped_roller = hippo_roller_scene.instantiate()
 	dropped_roller.global_position = position + last_direction * 20 
 	get_parent().add_child(dropped_roller)
+	
+func stoop(filling: bool, duration: float = -1.0) -> void:
+	## Hope crouches (back to camera, the "stoop_up" animation) while the droplet meter
+	## runs, then stands. filling = true: the droplet fills (at the spring).
+	## filling = false: it drains (emptying at a household). Use it as  await stoop(true).
+	## It does NOT change the roller's water: call add_water() / pour_water() afterwards.
+	if stooping or frozen:
+		return
+	var anims: AnimationPlayer = $Animation/AnimationPlayer
+	var tree: AnimationTree = $Animation/AnimationTree
+	if not anims.has_animation("stoop_up"):
+		push_warning("Player: no 'stoop_up' animation in the AnimationPlayer.")
+		return
+	stooping = true
+	direction = Vector2.ZERO
+	velocity = Vector2.ZERO
+	tree.active = false                  # the tree would override the pose
+	anims.play("stoop_up")
+	await _meter.run(WaterDropMeter.Size.ROLLER, filling, duration)   # Hope carries rollers only
+	anims.stop()
+	tree.active = true
+	stooping = false
+	move_state_machine.travel("RollerIdle" if has_hippo_roller else "Idle")
+
 
 func add_water(amount: float) -> void:
 	if held_item != null:

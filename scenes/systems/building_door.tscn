@@ -13,4 +13,4 @@ scale = Vector2(16, 8)
 shape = SubResource("RectangleShape2D_1w7w2")
 
 [node name="ExitSpawn" type="Marker2D" parent="." unique_id=424845898]
-position = Vector2(0, 13)
+position = Vector2(0, 9)

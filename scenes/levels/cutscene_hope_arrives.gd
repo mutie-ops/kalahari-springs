@@ -61,5 +61,6 @@ func _show_photo_closeup() -> void:
 
 func _end_cutscene() -> void:
 	GameState.first_launch_complete = true
-	SaveManager.save_game(0)
+	SaveManager.save_game(SaveManager.AUTOSAVE_SLOT)
+	Dialogic.end_timeline()
 	get_tree().change_scene_to_file("res://scenes/levels/level.tscn")

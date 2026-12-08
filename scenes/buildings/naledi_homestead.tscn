@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://cdo70tl4pwctn" path="res://scripts/building.gd" id="2_1i6xf"]
 [ext_resource type="PackedScene" uid="uid://dxcw35sw0owvd" path="res://scenes/systems/building_door.tscn" id="3_817y8"]
 [ext_resource type="PackedScene" uid="uid://dy4kcvt5nhmwf" path="res://scenes/interiors/interior_placeholder.tscn" id="4_5fd8t"]
+[ext_resource type="PackedScene" uid="uid://xtow4ihal2xl" path="res://scenes/objects/household_cluster.tscn" id="5_1i6xf"]
 
 [node name="Naledi Homestead" type="Sprite2D" unique_id=784503606]
 texture = ExtResource("1_npi0g")
@@ -24,3 +25,9 @@ trust_message = "Naledi will welcome you into her home once you gain more trust.
 [node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="Collision" unique_id=463462886]
 build_mode = 1
 polygon = PackedVector2Array(-9, 57, -43, 56, -44, 47, -71, 45, -65, 3, 73, 3, 72, 56, 22, 55, 22, 35, -9, 35)
+
+[node name="Area2D" parent="." unique_id=2121461709 instance=ExtResource("5_1i6xf")]
+position = Vector2(-28, 56)
+starting_stock = 60.0
+
+[editable path="Area2D"]
