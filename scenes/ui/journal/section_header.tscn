@@ -1,0 +1,37 @@
+[gd_scene format=3 uid="uid://chrywt2cw1qc7"]
+
+[ext_resource type="Texture2D" uid="uid://b8f6fucyy84ne" path="res://graphics/ui/journal-section-title-base.png" id="1_78chw"]
+[ext_resource type="Script" uid="uid://dwtjx0era7w8x" path="res://scenes/ui/journal/section_header.gd" id="1_wty6v"]
+[ext_resource type="LabelSettings" uid="uid://b8wb7tsx6s85s" path="res://resources/journal/journal_section.tres" id="2_gwdon"]
+
+[node name="SectionHeader" type="Control" unique_id=1026774475]
+custom_minimum_size = Vector2(156, 42)
+layout_mode = 3
+anchors_preset = 0
+size_flags_horizontal = 0
+mouse_filter = 2
+script = ExtResource("1_wty6v")
+
+[node name="Ribbon" type="TextureRect" parent="." unique_id=347181374]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+texture = ExtResource("1_78chw")
+
+[node name="Label" type="Label" parent="." unique_id=2087099670]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -28.0
+offset_right = 20.0
+offset_bottom = 23.0
+grow_horizontal = 2
+grow_vertical = 2
+label_settings = ExtResource("2_gwdon")
+horizontal_alignment = 1
+vertical_alignment = 1

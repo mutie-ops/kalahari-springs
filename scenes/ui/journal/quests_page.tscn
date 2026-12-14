@@ -1,0 +1,48 @@
+[gd_scene format=3 uid="uid://ce50253iwsw71"]
+
+[ext_resource type="Script" uid="uid://u0vj5qr25nuu" path="res://scenes/ui/journal/quests_page.gd" id="1_4wsef"]
+[ext_resource type="Texture2D" uid="uid://j7riflfpbx8n" path="res://graphics/ui/journal-scrollbar-base.png" id="2_yid8l"]
+[ext_resource type="StyleBox" uid="uid://drwhaqgh60xty" path="res://resources/journal/scroll_grabber.tres" id="3_21omy"]
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_21omy"]
+texture = ExtResource("2_yid8l")
+texture_margin_left = 6.0
+texture_margin_top = 26.0
+texture_margin_right = 6.0
+texture_margin_bottom = 26.0
+
+[node name="QuestsPage" type="Control" unique_id=1021657133]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_4wsef")
+
+[node name="Scroll" type="ScrollContainer" parent="." unique_id=1840120696]
+layout_mode = 0
+offset_left = 323.0
+offset_top = 138.0
+offset_right = 959.0
+offset_bottom = 618.0
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 3
+
+[node name="List" type="VBoxContainer" parent="Scroll" unique_id=933738639]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Scrollbar" type="VScrollBar" parent="." unique_id=192397652]
+layout_mode = 0
+offset_left = 959.0
+offset_top = 135.0
+offset_right = 993.0
+offset_bottom = 621.0
+focus_mode = 0
+theme_override_styles/scroll = SubResource("StyleBoxTexture_21omy")
+theme_override_styles/grabber = ExtResource("3_21omy")
+theme_override_styles/grabber_highlight = ExtResource("3_21omy")
+theme_override_styles/grabber_pressed = ExtResource("3_21omy")

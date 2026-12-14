@@ -1,0 +1,6 @@
+[gd_resource type="FontVariation" format=3 uid="uid://cskwic67ibyem"]
+
+[ext_resource type="FontFile" uid="uid://c8vvjupioawvm" path="res://graphics/fonts/Caveat-VariableFont_wght.ttf" id="1_174k5"]
+
+[resource]
+base_font = ExtResource("1_174k5")

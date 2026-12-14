@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" uid="uid://deg1drqy3atf8" path="res://scripts/hud_clock.gd" id="1_0mwgc"]
 [ext_resource type="Script" uid="uid://bb4k3tjhpkrvj" path="res://scripts/hud.gd" id="1_bo48s"]
+[ext_resource type="Texture2D" uid="uid://cbkbsd0x17lbp" path="res://graphics/ui/journal-icon.png" id="3_bo48s"]
+[ext_resource type="Script" uid="uid://0bxme3bp28fl" path="res://scenes/ui/journal/journal-button.gd" id="4_8qguk"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hqnrr"]
 bg_color = Color(0.08627451, 0.2901961, 0.1764706, 1)
@@ -41,3 +43,19 @@ text = "9 a.m."
 horizontal_alignment = 1
 autowrap_mode = 3
 script = ExtResource("1_0mwgc")
+
+[node name="JournalButton" type="TextureButton" parent="HUDRoot" unique_id=69024065]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -82.0
+offset_top = 10.0
+offset_right = -12.0
+offset_bottom = 78.0
+grow_horizontal = 0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("3_bo48s")
+script = ExtResource("4_8qguk")

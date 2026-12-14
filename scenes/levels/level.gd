@@ -58,7 +58,8 @@ func _ready() -> void:
 		SaveManager.wake_at_home_on_load = false
 		await get_tree().process_frame
 		BuildingManager._wake_at_home()
-	
+		get_tree().call_group("journal", "open_after_delay", 3.0)   # NEW
+		
 	
 func _on_player_tool_use(tool: Enum.Tool, pos: Vector2) -> void:
 	var grid_coord: Vector2i = Vector2i(int(pos.x / Data.TILE_SIZE),int(pos.y / Data.TILE_SIZE))
@@ -271,3 +272,4 @@ func _day_restart_finished() -> void:
 	_restarting = false
 	player.frozen = false
 	SaveManager.save_game(SaveManager.AUTOSAVE_SLOT)
+	get_tree().call_group("journal", "open_after_delay", 3.0)   # NEW

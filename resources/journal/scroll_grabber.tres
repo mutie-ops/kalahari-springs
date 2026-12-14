@@ -1,0 +1,8 @@
+[gd_resource type="StyleBoxTexture" format=3 uid="uid://drwhaqgh60xty"]
+
+[ext_resource type="Texture2D" uid="uid://bfm85weukibh7" path="res://graphics/ui/journal-scrollbar-handle.png" id="1_k40mg"]
+
+[resource]
+texture = ExtResource("1_k40mg")
+texture_margin_top = 8.0
+texture_margin_bottom = 8.0

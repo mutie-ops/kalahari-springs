@@ -1,0 +1,48 @@
+[gd_scene format=3 uid="uid://dunnpjl32nabk"]
+
+[ext_resource type="Script" uid="uid://owic4fpryric" path="res://scenes/ui/journal/quest_row.gd" id="1_gv2re"]
+[ext_resource type="Texture2D" uid="uid://cnl6fsel0psnt" path="res://graphics/ui/journal-line-icon-checkbox-unchecked.png" id="1_pft52"]
+[ext_resource type="LabelSettings" uid="uid://48v7yisbn74b" path="res://resources/journal/journal_quest_title.tres" id="2_u8ere"]
+[ext_resource type="LabelSettings" uid="uid://crut57umo00xe" path="res://resources/journal/journal_quest_desc.tres" id="3_gv2re"]
+
+[node name="QuestRow" type="MarginContainer" unique_id=1941196428]
+mouse_filter = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_right = 8
+script = ExtResource("1_gv2re")
+
+[node name="HBox" type="HBoxContainer" parent="." unique_id=801940288]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="Icon" type="TextureRect" parent="HBox" unique_id=95663131]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("1_pft52")
+
+[node name="Text" type="VBoxContainer" parent="HBox" unique_id=229180388]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = -2
+
+[node name="Title" type="Label" parent="HBox/Text" unique_id=1337569785]
+layout_mode = 2
+label_settings = ExtResource("2_u8ere")
+autowrap_mode = 3
+
+[node name="Desc" type="Label" parent="HBox/Text" unique_id=497771440]
+layout_mode = 2
+label_settings = ExtResource("3_gv2re")
+autowrap_mode = 3
+
+[node name="RuleBox" type="MarginContainer" parent="HBox/Text" unique_id=1161043317]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_top = 6
+
+[node name="Rule" type="ColorRect" parent="HBox/Text/RuleBox" unique_id=1951542964]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.4862745, 0.41568628, 0.31764707, 0.50980395)

@@ -1,0 +1,89 @@
+[gd_scene format=3 uid="uid://s4hwuatc8ymc"]
+
+[ext_resource type="Texture2D" uid="uid://b51onsu4cvley" path="res://graphics/ui/journal-final-composition-for-reference.png" id="1_efs3n"]
+[ext_resource type="Script" uid="uid://b7qd53pao1ld2" path="res://scenes/ui/journal/journal.gd" id="1_gowlc"]
+[ext_resource type="Texture2D" uid="uid://dft7nupw8cydv" path="res://graphics/ui/journal-tab-red-default.png" id="1_jwksd"]
+[ext_resource type="Texture2D" uid="uid://cesx7xt14gy3q" path="res://graphics/ui/journal-base.png" id="1_x67cs"]
+[ext_resource type="Texture2D" uid="uid://cr103iqqtnevj" path="res://graphics/ui/journal-tab-teal-default.png" id="2_kkr5e"]
+[ext_resource type="Texture2D" uid="uid://bjqvmbjwmcnx5" path="res://graphics/ui/journal-tab-yellow-default.png" id="3_d02eh"]
+[ext_resource type="PackedScene" uid="uid://ce50253iwsw71" path="res://scenes/ui/journal/quests_page.tscn" id="6_65pl3"]
+
+[node name="Journal" type="CanvasLayer" unique_id=165703892]
+layer = 20
+script = ExtResource("1_gowlc")
+
+[node name="Dim" type="ColorRect" parent="." unique_id=282350944]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.49803922)
+
+[node name="Book" type="Control" parent="." unique_id=795310286]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Base" type="TextureRect" parent="Book" unique_id=1849560224]
+layout_mode = 0
+offset_left = 178.0
+offset_right = 1102.0
+offset_bottom = 720.0
+mouse_filter = 0
+texture = ExtResource("1_x67cs")
+stretch_mode = 2
+
+[node name="TabQuests" type="TextureButton" parent="Book" unique_id=905342517]
+layout_mode = 0
+offset_left = 1033.0
+offset_top = 77.0
+offset_right = 1089.0
+offset_bottom = 189.0
+focus_mode = 0
+texture_normal = ExtResource("1_jwksd")
+
+[node name="TabTeal" type="TextureButton" parent="Book" unique_id=949106777]
+layout_mode = 0
+offset_left = 1033.0
+offset_top = 202.0
+offset_right = 1089.0
+offset_bottom = 314.0
+focus_mode = 0
+texture_normal = ExtResource("2_kkr5e")
+
+[node name="TabYellow" type="TextureButton" parent="Book" unique_id=678959646]
+layout_mode = 0
+offset_left = 1033.0
+offset_top = 331.0
+offset_right = 1089.0
+offset_bottom = 443.0
+focus_mode = 0
+texture_normal = ExtResource("3_d02eh")
+
+[node name="Pages" type="Control" parent="Book" unique_id=765773294]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="QuestsPage" parent="Book/Pages" unique_id=1021657133 instance=ExtResource("6_65pl3")]
+layout_mode = 1
+
+[node name="RefOverlay" type="TextureRect" parent="Book" unique_id=463076506]
+visible = false
+modulate = Color(1, 1, 1, 0.49803922)
+layout_mode = 0
+offset_left = 178.0
+offset_right = 1102.0
+offset_bottom = 720.0
+mouse_filter = 2
+texture = ExtResource("1_efs3n")

@@ -1,0 +1,8 @@
+[gd_resource type="LabelSettings" format=3 uid="uid://b1dryr81rx2au"]
+
+[ext_resource type="FontVariation" uid="uid://d35iqvho4h28x" path="res://graphics/fonts/caveat_bold.tres" id="1_b152b"]
+
+[resource]
+font = ExtResource("1_b152b")
+font_size = 64
+font_color = Color(0.16470589, 0.08627451, 0.039215688, 1)
