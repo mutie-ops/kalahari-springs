@@ -2,6 +2,10 @@ extends CharacterBody2D
 
 var direction: Vector2
 var last_direction: Vector2
+
+var target_position: Vector2 = Vector2.ZERO
+var is_moving_to_target: bool = false
+
 var speed := 50
 var can_move: bool = true
 var frozen: bool = false   # set by BuildingManager during fades
@@ -129,6 +133,17 @@ func _physics_process(_delta: float) -> void:
 		$Sounds/StepTimer.stop()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if frozen or not can_move:
+		return
+	if current_state != Enum.State.DEFAULT and current_state != Enum.State.BUILDING:
+		return
+
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		target_position = get_global_mouse_position()
+		is_moving_to_target = true
+		print("Walking to: ", target_position, " from: ", global_position)
+
 func get_basic_input():
 	if Input.is_action_just_pressed("tool_forward") or Input.is_action_just_pressed("tool_backward"):
 		var dir = Input.get_axis("tool_backward", "tool_forward")
@@ -191,9 +206,36 @@ func get_shopping_input():
 
 
 func move():
-	direction = Input.get_vector("left", "right", "up", "down")
+	var input_dir = Input.get_vector("left", "right", "up", "down")
+	
+	# 1. Keyboard / Virtual Joystick takes priority and cancels click-to-move
+	if input_dir != Vector2.ZERO:
+		is_moving_to_target = false
+		direction = input_dir
+	
+	# 2. Otherwise, move toward the clicked/tapped world position
+	elif is_moving_to_target:
+		var distance = global_position.distance_to(target_position)
+		if distance > 4.0: # 4-pixel stop threshold prevents jittering on arrival
+			direction = global_position.direction_to(target_position)
+		else:
+			is_moving_to_target = false
+			direction = Vector2.ZERO
+	
+	# 3. No input and no target
+	else:
+		direction = Vector2.ZERO
+
 	velocity = direction * speed
+	
+	# Stop trying to walk if the player gets stuck against a wall/collider
+	var prev_pos = global_position
 	move_and_slide()
+	if is_moving_to_target and global_position.distance_to(prev_pos) < 0.1:
+		# Optional: prevents endless walking animation if blocked by an obstacle
+		if get_slide_collision_count() > 0:
+			is_moving_to_target = false
+			direction = Vector2.ZERO
 
 
 func animate():
