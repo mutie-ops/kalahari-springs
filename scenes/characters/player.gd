@@ -1,10 +1,16 @@
 extends CharacterBody2D
 
 var direction: Vector2
-var last_direction: Vector2
+var last_direction: Vector2 = Vector2.DOWN
+
+@onready var nav_agent: NavigationAgent2D = get_node_or_null("NavigationAgent2D")
+@export var mouse_look_radius: float = 48.0
+@export var face_mouse_while_walking: bool = false
 
 var target_position: Vector2 = Vector2.ZERO
-var is_moving_to_target: bool = false
+var is_navigating: bool = false
+var is_holding_mouse: bool = false
+var facing_direction: Vector2 = Vector2.DOWN
 
 var speed := 50
 var can_move: bool = true
@@ -63,6 +69,8 @@ func _ready() -> void:
 	add_to_group("player")
 	_meter = WaterDropMeter.new()
 	add_child(_meter)
+	if nav_agent == null:
+		push_warning("Player: No NavigationAgent2D child found! Falling back to straight-line mouse movement.")
 	# If we just loaded a game, apply the pending data
 	if not SaveManager.pending_player_data.is_empty():
 		var d: Dictionary = SaveManager.pending_player_data
@@ -70,6 +78,7 @@ func _ready() -> void:
 		if d.has("pos_x") and d.has("pos_y"):
 			global_position = Vector2(d["pos_x"], d["pos_y"])
 		SaveManager.pending_player_data = {}
+
 
 #Saving Player information
 func get_save_dict() -> Dictionary:
@@ -86,8 +95,9 @@ func get_save_dict() -> Dictionary:
 		"current_water": current_water,
 		"held_item_id": held_item.item_id if held_item != null else ""
 	}
-#Loading saved player information
 
+
+#Loading saved player information
 func load_from_dict(data: Dictionary) -> void:
 	# Position will be applied by the SaveManager/Scene Load, but we handle state here
 	var saved_water: float = data.get("current_water", 0.0)
@@ -97,16 +107,61 @@ func load_from_dict(data: Dictionary) -> void:
 	else:
 		current_water = 0.0
 		water_updated.emit(current_water)
-	
-	
-	
+
+
+func _input(event: InputEvent) -> void:
+	# Release hold-to-follow whenever left mouse / touch lifts
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		is_holding_mouse = false
+		return
+
+	if frozen or not can_move or stooping:
+		return
+	if current_state != Enum.State.DEFAULT and current_state != Enum.State.BUILDING:
+		return
+
+	# Only face the cursor when standing still AND cursor is between 2px and 48px away
+	if event is InputEventMouseMotion and direction == Vector2.ZERO and not is_navigating:
+		var to_mouse := get_global_mouse_position() - global_position
+		var dist_sq := to_mouse.length_squared()
+		if dist_sq > 4.0 and dist_sq <= (mouse_look_radius * mouse_look_radius):
+			facing_direction = to_mouse.normalized()
+
+	# Click or touch to pathfind (and hold to continuously follow)
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		var hovered_ui := get_viewport().gui_get_hovered_control()
+		if hovered_ui is BaseButton or hovered_ui is Range or hovered_ui is LineEdit or hovered_ui is ItemList:
+			return
+
+		is_holding_mouse = true
+		_set_navigation_target(get_global_mouse_position())
+
+
+func _set_navigation_target(target_pos: Vector2) -> void:
+	target_position = target_pos
+	if nav_agent != null:
+		nav_agent.target_position = target_pos
+	is_navigating = true
+	var to_target := target_pos - global_position
+	if to_target.length_squared() > 4.0:
+		facing_direction = to_target.normalized()
+
+
 func _physics_process(_delta: float) -> void:
 	if frozen:
 		velocity = Vector2.ZERO
 		direction = Vector2.ZERO
+		is_navigating = false
+		is_holding_mouse = false
 		$Sounds/StepTimer.stop()
 		move_state_machine.travel('RollerIdle' if has_hippo_roller else 'Idle')
 		return
+
+	# Continuously update target while holding mouse button / finger down
+	if is_holding_mouse and can_move and not stooping and (current_state == Enum.State.DEFAULT or current_state == Enum.State.BUILDING):
+		var mouse_pos := get_global_mouse_position()
+		if target_position.distance_to(mouse_pos) > 6.0:
+			_set_navigation_target(mouse_pos)
 
 	match current_state:
 		Enum.State.DEFAULT:
@@ -122,27 +177,23 @@ func _physics_process(_delta: float) -> void:
 			animate()
 		Enum.State.SHOP:
 			get_shopping_input()
-	if direction:
-		last_direction = direction
-		var ray_y = int(direction.y) if not direction.x else 0
-		$RayCast2D.target_position = Vector2(direction.x,ray_y).normalized() * 20
-		
+
+	if direction != Vector2.ZERO:
+		facing_direction = direction.normalized()
+
+	if facing_direction != Vector2.ZERO:
+		last_direction = facing_direction
+		if abs(facing_direction.x) >= abs(facing_direction.y):
+			$RayCast2D.target_position = Vector2(sign(facing_direction.x), 0) * 20
+		else:
+			$RayCast2D.target_position = Vector2(0, sign(facing_direction.y)) * 20
+
+	if direction != Vector2.ZERO:
 		if not $Sounds/StepTimer.time_left:
 			$Sounds/StepTimer.start()
 	else:
 		$Sounds/StepTimer.stop()
 
-
-func _unhandled_input(event: InputEvent) -> void:
-	if frozen or not can_move:
-		return
-	if current_state != Enum.State.DEFAULT and current_state != Enum.State.BUILDING:
-		return
-
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		target_position = get_global_mouse_position()
-		is_moving_to_target = true
-		print("Walking to: ", target_position, " from: ", global_position)
 
 func get_basic_input():
 	if Input.is_action_just_pressed("tool_forward") or Input.is_action_just_pressed("tool_backward"):
@@ -170,12 +221,10 @@ func get_basic_input():
 		current_style = Data.unlocked_styles[current_style_index] as Enum.Style
 		$Sprite2D.texture = Data.PLAYER_SKINS[current_style]
 
-	
 	if Input.is_action_just_pressed("build"):
 		current_state = Enum.State.BUILDING
 		current_machine = Data.unlocked_machines[current_machine_index] as Enum.Machine
 		
-	# --- ADD THIS DROP CHECK ---
 	if Input.is_action_just_pressed("drop_item") and has_hippo_roller:
 		drop_hippo_roller()
 
@@ -205,76 +254,81 @@ func get_shopping_input():
 		get_tree().get_first_node_in_group("ResourceUI").hide()
 
 
-func move():
-	var input_dir = Input.get_vector("left", "right", "up", "down")
+func move() -> void:
+	var input_dir := Input.get_vector("left", "right", "up", "down")
 	
-	# 1. Keyboard / Virtual Joystick takes priority and cancels click-to-move
+	# 1. Keyboard / Virtual Joystick takes priority and cancels mouse pathfinding
 	if input_dir != Vector2.ZERO:
-		is_moving_to_target = false
+		is_navigating = false
+		is_holding_mouse = false
 		direction = input_dir
 	
-	# 2. Otherwise, move toward the clicked/tapped world position
-	elif is_moving_to_target:
-		var distance = global_position.distance_to(target_position)
-		if distance > 4.0: # 4-pixel stop threshold prevents jittering on arrival
+	# 2. Pathfind using NavigationAgent2D if present and on a baked nav mesh
+	elif is_navigating and nav_agent != null:
+		if not nav_agent.is_navigation_finished():
+			var next_path_pos: Vector2 = nav_agent.get_next_path_position()
+			direction = global_position.direction_to(next_path_pos)
+		else:
+			is_navigating = false
+			direction = Vector2.ZERO
+
+	# 3. Fallback straight-line movement if NavigationAgent2D hasn't been added yet
+	elif is_navigating and nav_agent == null:
+		if global_position.distance_to(target_position) > 4.0:
 			direction = global_position.direction_to(target_position)
 		else:
-			is_moving_to_target = false
+			is_navigating = false
 			direction = Vector2.ZERO
 	
-	# 3. No input and no target
+	# 4. No input and no target
 	else:
 		direction = Vector2.ZERO
 
 	velocity = direction * speed
-	
-	# Stop trying to walk if the player gets stuck against a wall/collider
-	var prev_pos = global_position
+	var prev_pos := global_position
 	move_and_slide()
-	if is_moving_to_target and global_position.distance_to(prev_pos) < 0.1:
-		# Optional: prevents endless walking animation if blocked by an obstacle
-		if get_slide_collision_count() > 0:
-			is_moving_to_target = false
+
+	# Fallback wall-stop if not using a baked nav mesh or inside an unbaked interior
+	if is_navigating and not is_holding_mouse and global_position.distance_to(prev_pos) < 0.1:
+		if get_slide_collision_count() > 0 and (nav_agent == null or not nav_agent.is_target_reachable()):
+			is_navigating = false
 			direction = Vector2.ZERO
 
 
-func animate():
-	if direction:
-		# Check if we have the roller to play the right walk
-		if has_hippo_roller:
-			move_state_machine.travel('RollerWalk')
-		else:
-			move_state_machine.travel('Walk')
-		var direction_animation = Vector2(round(direction.x),round(direction.y))
+func animate() -> void:
+	if facing_direction != Vector2.ZERO:
+		var direction_animation := Vector2(round(facing_direction.x), round(facing_direction.y))
+		if direction_animation == Vector2.ZERO:
+			direction_animation = Vector2(0, 1)
 		$Animation/AnimationTree.set("parameters/MoveStateMachine/Idle/blend_position", direction_animation)
 		$Animation/AnimationTree.set("parameters/MoveStateMachine/Walk/blend_position", direction_animation)
 		$Animation/AnimationTree.set("parameters/FishBlendSpace2D/blend_position", direction_animation)
 		
-		# Set the roller blend positions
 		if has_hippo_roller:
 			$Animation/AnimationTree.set("parameters/MoveStateMachine/RollerIdle/blend_position", direction_animation)
 			$Animation/AnimationTree.set("parameters/MoveStateMachine/RollerWalk/blend_position", direction_animation)
+
 		for animation in Data.TOOL_STATE_ANIMATIONS.values():
-			var animation_name: String = "parameters/ToolStateMachine/"+ animation +"/blend_position"
+			var animation_name: String = "parameters/ToolStateMachine/" + animation + "/blend_position"
 			$Animation/AnimationTree.set(animation_name, direction_animation)
+
+	if direction != Vector2.ZERO:
+		move_state_machine.travel('RollerWalk' if has_hippo_roller else 'Walk')
 	else:
-		# Check if we have the roller to play the right idle
-		if has_hippo_roller:
-			move_state_machine.travel('RollerIdle')
-		else:
-			move_state_machine.travel('Idle')
-		
+		move_state_machine.travel('RollerIdle' if has_hippo_roller else 'Idle')
 
 
 func start_fishing():
+	is_navigating = false
+	is_holding_mouse = false
 	$FishingGame.reveal()
 	current_state = Enum.State.FISHING
 	$Animation/AnimationTree.set("parameters/FishBlend/blend_amount", 1)
-	# return coord * Data.TILE_SIZE + Vector2i(8,8)
 
 
 func _on_step_timer_timeout() -> void:
 	$Sounds/Step.play()
+
 
 func stop_fishing():
 	can_move = true
@@ -289,6 +343,7 @@ func tool_use_emit():
 
 func _on_animation_tree_animation_started(_anim_name: StringName) -> void:
 	can_move = false
+	is_navigating = false
 
 
 func _on_animation_tree_animation_finished(_anim_name: StringName) -> void:
@@ -309,13 +364,9 @@ func get_machine_coord() -> Vector2i:
 
 # =====================================================================
 #  CARRYING A HIPPO ROLLER
-#  The roller is a real object (carryable.gd) that remembers its own water.
-#  The functions below are what the roller, BuildingManager and the new-day
-#  reset use to talk to Hope.
 # =====================================================================
 
 func can_carry_item() -> bool:
-	## False while Hope is already pushing something.
 	return held_item == null and not has_hippo_roller
 
 
@@ -324,19 +375,16 @@ func get_carried_item() -> Carryable:
 
 
 func equip_carryable(item: Carryable) -> void:
-	## Called by the roller right after it has been picked up.
 	held_item = item
 	max_water = item.capacity
 	current_water = item.water
 	if not item.water_changed.is_connected(_on_held_item_water_changed):
 		item.water_changed.connect(_on_held_item_water_changed)
-	equip_hippo_roller()                 # push animations, HUD signal, inventory entry
+	equip_hippo_roller()
 	water_updated.emit(current_water)
 
 
 func release_carried_item(at: Vector2) -> void:
-	## Puts the item down at "at". It keeps its water.
-	## (Also used by BuildingManager so nothing is carried indoors.)
 	if held_item == null:
 		return
 	var item := held_item
@@ -346,7 +394,6 @@ func release_carried_item(at: Vector2) -> void:
 
 
 func on_carryable_reset(item) -> void:
-	## The new-day reset took the item away from Hope.
 	if item == held_item:
 		_forget_held_item()
 		_clear_roller_state()
@@ -368,7 +415,6 @@ func _clear_roller_state() -> void:
 	has_hippo_roller = false
 	hippo_roller_dropped.emit()
 	
-	# Find the menu and remove the item from the inventory
 	var menu = get_tree().get_first_node_in_group("GameMenu")
 	if menu != null:
 		if menu.has_method("remove_item"):
@@ -379,9 +425,6 @@ func _clear_roller_state() -> void:
 
 
 func _restore_held_roller(saved_water: float, wanted_id: String = "") -> void:
-	## After loading a save that says Hope was holding a roller.
-	## With several rollers, wanted_id says which one (saves made before item_id
-	## existed have no id, so the first free roller is used).
 	for item in get_tree().get_nodes_in_group("carryable"):
 		var roller := item as HippoRoller
 		if roller == null or roller.is_carried:
@@ -392,47 +435,43 @@ func _restore_held_roller(saved_water: float, wanted_id: String = "") -> void:
 			roller.set_water(saved_water)
 			equip_carryable(roller)
 			return
-	# No roller object in the level: fall back to the old behaviour
 	push_warning("Saved game says Hope held a hippo roller, but there is no free roller in the level.")
 	equip_hippo_roller()
 	current_water = saved_water
 	water_updated.emit(current_water)
 
+
 func _set_roller_blend_positions() -> void:
 	var p := Vector2(round(last_direction.x), round(last_direction.y))
 	if p == Vector2.ZERO:
-		p = Vector2(0, 1)               # facing down
+		p = Vector2(0, 1)
 	$Animation/AnimationTree.set("parameters/MoveStateMachine/RollerIdle/blend_position", p)
 	$Animation/AnimationTree.set("parameters/MoveStateMachine/RollerWalk/blend_position", p)
+
 
 func equip_hippo_roller() -> void:
 	has_hippo_roller = true
 	_set_roller_blend_positions()
 	hippo_roller_equipped.emit()
 	
-	# Find the menu and add the item to the inventory
 	var menu = get_tree().get_first_node_in_group("GameMenu")
 	if menu != null:
 		if menu.has_method("add_item"):
 			menu.add_item(hippo_roller_item_data)
 
+
 func drop_hippo_roller() -> void:
 	if held_item != null:
-		# Put the SAME roller down, so it keeps its water
 		release_carried_item(position + last_direction * 20)
 		return
 	
-	# A roller with no object behind it (for example from an old save): behave as before
 	_clear_roller_state()
 	var dropped_roller = hippo_roller_scene.instantiate()
 	dropped_roller.global_position = position + last_direction * 20 
 	get_parent().add_child(dropped_roller)
-	
+
+
 func stoop(filling: bool, duration: float = -1.0) -> void:
-	## Hope crouches (back to camera, the "stoop_up" animation) while the droplet meter
-	## runs, then stands. filling = true: the droplet fills (at the spring).
-	## filling = false: it drains (emptying at a household). Use it as  await stoop(true).
-	## It does NOT change the roller's water: call add_water() / pour_water() afterwards.
 	if stooping or frozen:
 		return
 	var anims: AnimationPlayer = $Animation/AnimationPlayer
@@ -441,11 +480,13 @@ func stoop(filling: bool, duration: float = -1.0) -> void:
 		push_warning("Player: no 'stoop_up' animation in the AnimationPlayer.")
 		return
 	stooping = true
+	is_navigating = false
+	is_holding_mouse = false
 	direction = Vector2.ZERO
 	velocity = Vector2.ZERO
-	tree.active = false                  # the tree would override the pose
+	tree.active = false
 	anims.play("stoop_up")
-	await _meter.run(WaterDropMeter.Size.ROLLER, filling, duration)   # Hope carries rollers only
+	await _meter.run(WaterDropMeter.Size.ROLLER, filling, duration)
 	anims.stop()
 	tree.active = true
 	stooping = false
@@ -454,23 +495,19 @@ func stoop(filling: bool, duration: float = -1.0) -> void:
 
 func add_water(amount: float) -> void:
 	if held_item != null:
-		# The roller keeps the water (and never holds more than its capacity)
 		held_item.add_water(amount)
 		print("DEBUG: Filled from water source! Current level: ", current_water)
 	elif has_hippo_roller:
-		# clampf prevents the water from ever going above max_water (90)
 		current_water = clampf(current_water + amount, 0.0, max_water)
-		
-		# Broadcast the new amount to the UI!
 		water_updated.emit(current_water)
 		print("DEBUG: Filled from water source! Current level: ", current_water)
+
 
 func pour_water(amount: float) -> void:
 	if held_item != null:
 		held_item.remove_water(amount)
 		print("DEBUG: Poured water! Current water: ", current_water)
 	elif has_hippo_roller:
-		# Empty the roller, stopping at 0L
 		current_water = clampf(current_water - amount, 0.0, max_water)
 		water_updated.emit(current_water)
 		print("DEBUG: Poured water! Current water: ", current_water)

@@ -1815,6 +1815,7 @@ node_connections = [&"output", 0, &"FishBlend", &"ToolOneShot", 0, &"MoveStateMa
 y_sort_enabled = true
 collision_layer = 2
 collision_mask = 13
+motion_mode = 1
 script = ExtResource("2_76oj4")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1386973280]
@@ -1892,6 +1893,11 @@ volume_db = -15.0
 
 [node name="StepTimer" type="Timer" parent="Sounds" unique_id=216087273]
 wait_time = 0.5
+
+[node name="NavigationAgent2D" type="NavigationAgent2D" parent="." unique_id=809418908]
+path_desired_distance = 8.0
+target_desired_distance = 8.0
+debug_enabled = true
 
 [connection signal="animation_finished" from="Animation/AnimationTree" to="." method="_on_animation_tree_animation_finished"]
 [connection signal="animation_started" from="Animation/AnimationTree" to="." method="_on_animation_tree_animation_started"]
