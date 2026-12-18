@@ -115,19 +115,20 @@ func _input(event: InputEvent) -> void:
 		is_holding_mouse = false
 		return
 
-	if frozen or not can_move or stooping:
+	# Block click-to-move whenever frozen, locked, stooping, OR in a conversation!
+	if frozen or not can_move or stooping or _is_dialog_active():
 		return
 	if current_state != Enum.State.DEFAULT and current_state != Enum.State.BUILDING:
 		return
 
-	# Only face the cursor when standing still AND cursor is between 2px and 48px away
+	# Only face the cursor when standing still AND cursor is within mouse_look_radius (48px)
 	if event is InputEventMouseMotion and direction == Vector2.ZERO and not is_navigating:
 		var to_mouse := get_global_mouse_position() - global_position
 		var dist_sq := to_mouse.length_squared()
 		if dist_sq > 4.0 and dist_sq <= (mouse_look_radius * mouse_look_radius):
 			facing_direction = to_mouse.normalized()
 
-	# Click or touch to pathfind (and hold to continuously follow)
+	# Click or touch to pathfind
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		var hovered_ui := get_viewport().gui_get_hovered_control()
 		if hovered_ui is BaseButton or hovered_ui is Range or hovered_ui is LineEdit or hovered_ui is ItemList:
@@ -135,8 +136,8 @@ func _input(event: InputEvent) -> void:
 
 		is_holding_mouse = true
 		_set_navigation_target(get_global_mouse_position())
-
-
+		
+		
 func _set_navigation_target(target_pos: Vector2) -> void:
 	target_position = target_pos
 	if nav_agent != null:
@@ -148,7 +149,7 @@ func _set_navigation_target(target_pos: Vector2) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if frozen:
+	if frozen or _is_dialog_active():
 		velocity = Vector2.ZERO
 		direction = Vector2.ZERO
 		is_navigating = false
@@ -193,7 +194,17 @@ func _physics_process(_delta: float) -> void:
 			$Sounds/StepTimer.start()
 	else:
 		$Sounds/StepTimer.stop()
-
+		
+func _is_dialog_active() -> bool:
+	# Checks Dialogic 2 autoload safely (plus any custom dialog_ui group if you use one)
+	if Engine.has_singleton("Dialogic") or get_node_or_null("/root/Dialogic") != null:
+		var dialogic = get_node("/root/Dialogic")
+		if dialogic.get("current_timeline") != null:
+			return true
+	var custom_dialog = get_tree().get_first_node_in_group("dialog_ui")
+	if custom_dialog != null and custom_dialog.visible:
+		return true
+	return false
 
 func get_basic_input():
 	if Input.is_action_just_pressed("tool_forward") or Input.is_action_just_pressed("tool_backward"):
