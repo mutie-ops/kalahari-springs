@@ -12,7 +12,7 @@ const FADE_TIME := 0.25              # seconds to fade out, and again to fade in
 const MESSAGE_SECONDS := 2.5         # how long a message stays
 const RETRIGGER_COOLDOWN_MSEC := 1500
 const HOME_BUILDING_ID := "homestead_interior"    # the door Hope wakes up behind after a forced bedtime
-const DEBUG_KEYS := true             # set to false before shipping
+var DEBUG_KEYS := OS.is_debug_build()
 const CARRIED_ITEM_DROP_OFFSET := Vector2(16, 8)
 
 # ---- Internals --------------------------------------------------------------
@@ -305,7 +305,7 @@ func get_temporary_closure(building_id: String) -> String:
 #   Offsets reset every morning.)
 # =============================================================================
 func _unhandled_input(event: InputEvent) -> void:
-	if not DEBUG_KEYS:
+	if not DEBUG_KEYS or DebugPanel.is_open:
 		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:

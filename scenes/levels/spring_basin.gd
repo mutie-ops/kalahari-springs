@@ -10,7 +10,7 @@ var _busy: bool = false
 
 
 func _process(_delta: float) -> void:
-	if _busy or not Input.is_action_just_pressed("water_action"):
+	if DebugPanel.is_open or _busy or not Input.is_action_just_pressed("water_action"):
 		return
 	for body in get_overlapping_bodies():
 		if not body.is_in_group("player"):

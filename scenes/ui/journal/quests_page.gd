@@ -1,7 +1,7 @@
 extends Control
 ## The Quests page of Hope's Journal.
-## Project 1: shows demo rows so the layout, scrolling and scrollbar can be tuned.
-## Project 2: refresh() will read the real quest data. show_entries() stays as is.
+## The rows come from QuestLog (quest flags + res://data/quest_copy.csv).
+## This script only draws them.
 ##
 ## One Dictionary per row:
 ##   { "kind": "active" | "prompt" | "done", "title": String, "desc": String }
@@ -9,23 +9,6 @@ extends Control
 const ROW_SCENE := preload("res://scenes/ui/journal/quest_row.tscn")
 const HEADER_SCENE := preload("res://scenes/ui/journal/section_header.tscn")
 const SECTION_GAP := 16
-
-# DEMO ONLY. Lower these limits (try 2 and 0) to watch the scrollbar hide itself.
-const DEMO_TODO_LIMIT := 99
-const DEMO_DONE_LIMIT := 99
-const DEMO_TODO := [
-	{"kind": "active", "title": "Clean the Borehole", "desc": "Help the water team clear debris from the borehole so water can flow again."},
-	{"kind": "active", "title": "Build a Hippo Roller", "desc": "Gather the parts and work with Ezekiel to build a Hippo Roller for the village."},
-	{"kind": "active", "title": "Plant a Drought Garden", "desc": "Start a water-wise garden at your homestead using hardy, local seeds."},
-	{"kind": "active", "title": "Prepare for the Market", "desc": "Collect supplies and fresh produce to sell at this week's community market."},
-	{"kind": "active", "title": "A Very Long Quest Title That Needs To Wrap Onto A Second Line", "desc": "A deliberately long description so you can check that wrapping looks right: Charity has been looking for you at the spring, and the petition could use a few more signatures before the week is out."},
-	{"kind": "prompt", "title": "Something is waiting for you", "desc": "Charity has been looking for you. It might be worth a visit."},
-]
-const DEMO_DONE := [
-	{"kind": "done", "title": "Meet the Community", "desc": "Introduce yourself to the people of Kalahari Springs."},
-	{"kind": "done", "title": "Find a Place to Stay", "desc": "Settle into your new home and get to know the neighborhood."},
-	{"kind": "done", "title": "Collect Water Samples", "desc": "Help the water team gather samples from the dry riverbed."},
-]
 
 @onready var scroll: ScrollContainer = $Scroll
 @onready var list: VBoxContainer = $Scroll/List
@@ -35,11 +18,22 @@ const DEMO_DONE := [
 func _ready() -> void:
 	bar.step = 1.0
 	bar.value_changed.connect(_on_bar_value_changed)
+	QuestLog.changed.connect(_on_quest_log_changed)
 
 
 func refresh() -> void:
-	## The Journal calls this every time it opens.
-	show_entries(DEMO_TODO.slice(0, DEMO_TODO_LIMIT), DEMO_DONE.slice(0, DEMO_DONE_LIMIT), true)
+	## The Journal calls this every time it opens. Starts at the top.
+	QuestLog.sync()
+	var entries := QuestLog.get_entries()
+	show_entries(entries.todo, entries.done, true)
+
+
+func _on_quest_log_changed() -> void:
+	## A quest changed while the journal is open: redraw, keep the scroll place.
+	if not is_visible_in_tree():
+		return
+	var entries := QuestLog.get_entries()
+	show_entries(entries.todo, entries.done, false)
 
 
 func show_entries(todo: Array, done: Array, reset_scroll := false) -> void:

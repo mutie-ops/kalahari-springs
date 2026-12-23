@@ -21,7 +21,7 @@ extends Node
 signal hour_changed(hour: float)    # fires every 10 in-game minutes
 signal day_time_expired             # fires once per day, when the day's time runs out
 
-const DEBUG_KEYS := true            # set to false before shipping
+var DEBUG_KEYS := OS.is_debug_build()
 const MIN_DAY_LENGTH := 10.0
 const MAX_DAY_LENGTH := 7200.0
 const RELEASE_DAY_LENGTH := 840.0
@@ -116,7 +116,7 @@ func _update_hour() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not DEBUG_KEYS:
+	if not DEBUG_KEYS or DebugPanel.is_open:
 		return
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:

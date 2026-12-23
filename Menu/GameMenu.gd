@@ -77,6 +77,8 @@ func _ready() -> void:
 	menu_panel.visible = false
 
 func _unhandled_input(event: InputEvent) -> void:
+	if DebugPanel.is_open:
+		return
 	if event.is_action_pressed("ui_cancel"):
 		if confirm_overlay and confirm_overlay.visible:
 			_on_confirm_no() # ESC closes prompt if it's open

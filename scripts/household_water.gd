@@ -229,6 +229,8 @@ func bucket_spot_position() -> Vector2:
 # ── Hope pours her roller in ───────────────────────────────────────
 func _process(delta: float) -> void:
 	_poll_label(delta)
+	if DebugPanel.is_open or _busy or not Input.is_action_just_pressed("water_action"):
+		return
 	if _busy or not Input.is_action_just_pressed("water_action"):
 		return
 	for body in get_overlapping_bodies():
@@ -398,7 +400,7 @@ func _now() -> float:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not GameClock.DEBUG_KEYS:
+	if not GameClock.DEBUG_KEYS or DebugPanel.is_open:
 		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.keycode == KEY_H:

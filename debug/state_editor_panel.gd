@@ -22,7 +22,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	# Only bother refreshing while this tab is actually visible on screen.
-	if visible:
+	if is_visible_in_tree():
 		_refresh_values()
 
 
@@ -55,6 +55,7 @@ func _build_fields() -> void:
 
 		var field := LineEdit.new()
 		field.text = str(GameState.get(prop_name))
+		field.editable = typeof(GameState.get(prop_name)) in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING]
 		field.custom_minimum_size.x = FIELD_WIDTH
 		# text_submitted fires when you press Enter inside the field.
 		field.text_submitted.connect(_on_field_submitted.bind(prop_name))
@@ -69,6 +70,10 @@ func _on_field_submitted(new_text: String, prop_name: String) -> void:
 	var parsed_value = _parse_value(new_text, current_value)
 	GameState.set(prop_name, parsed_value)
 	print("[Debug Panel] Set GameState.%s = %s" % [prop_name, str(parsed_value)])
+	if prop_name == "chapter":
+		GameState._on_chapter_changed()
+	elif prop_name.ends_with("_affinity"):
+		GameState._refresh_hearts(prop_name.trim_suffix("_affinity"))
 
 
 func _parse_value(text: String, reference_value: Variant) -> Variant:

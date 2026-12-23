@@ -32,6 +32,7 @@ GameState="*uid://bsr7o0llcpkp1"
 SaveManager="*uid://1xxtc50ywri6"
 GameClock="*uid://efhohkkh2cjf"
 BuildingManager="*uid://drbf81t2xt3e5"
+QuestLog="*uid://7p0og1bkt3j8"
 
 [dialogic]
 

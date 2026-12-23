@@ -3,6 +3,7 @@
 [ext_resource type="FontVariation" uid="uid://cskwic67ibyem" path="res://graphics/fonts/caveat_regular.tres" id="1_ijm84"]
 
 [resource]
+line_spacing = 0.0
 font = ExtResource("1_ijm84")
-font_size = 19
+font_size = 24
 font_color = Color(0.16470589, 0.08627451, 0.039215688, 1)

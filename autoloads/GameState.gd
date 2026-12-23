@@ -380,7 +380,7 @@ var quest_gogo_irrigation_referral: String = "inactive"
 var quest_gogo_quiet_watch: String = "inactive"
 var quest_gogo_reunion: String = "inactive"
 var quest_gogo_rock_cistern: String = "inactive"
-var quest_homestead_assessment: String = "inactive"
+var quest_homestead_assessment: String = "active"
 var quest_hope_job_offer: String = "inactive"  # ⚠ SET BY GAMEPLAY CODE
 var quest_hydrogeologist_survey_escort: String = "inactive"
 var quest_lebo_mill_parts_main: String = "inactive"
@@ -407,12 +407,17 @@ var quest_sipho_schoolhouse_case: String = "inactive"
 var quest_sipho_tanks_rollout_main: String = "inactive"
 var quest_spring_basin_first_run: String = "inactive"  # ⚠ SET BY GAMEPLAY CODE
 var quest_village_borehole_conversation_main: String = "inactive"
-var quest_village_getting_reacquainted_main: String = "inactive"
+var quest_village_getting_reacquainted_main: String = "active"
 var quest_watering_hole_fuel_and_tablets_main: String = "inactive"
 var quest_watering_hole_outpost_build_main: String = "inactive"  # ⚠ SET BY GAMEPLAY CODE
 var quest_watering_hole_solar_install: String = "inactive"
 var quest_zanele_schoolhouse_opening: String = "inactive"
 var quest_zanele_sipho_farewell: String = "inactive"
+
+# ── Journal ordering (saved automatically with the rest of this script's variables) ──
+# QuestLog appends a quest's flag here the first time it sees it active / complete.
+var journal_activation_order: Array = []
+var journal_completion_order: Array = []
 
 # ══════════════════════════════════════════════════════════════
 # ⚙ MILESTONE EVENTS — same value vocabulary as quests, but NOT

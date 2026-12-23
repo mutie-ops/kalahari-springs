@@ -195,7 +195,7 @@ func load_from_dict(data: Dictionary) -> void:
 
 # ── the player's pick-up key ───────────────────────────────────────
 func _process(_delta: float) -> void:
-	if not Input.is_action_just_pressed("equip_item"):
+	if DebugPanel.is_open or not Input.is_action_just_pressed("equip_item"):
 		return
 	if not _player_can_pick_up():
 		return
