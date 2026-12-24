@@ -24,10 +24,6 @@ load_path = "res://.godot/imported/hope-look-left.png-899ee420806a4fe6034adf9239
 resource_name = "portrait_musing"
 load_path = "res://.godot/imported/hope-musing.png-0d7c0d84dfc3edf9e7d210a506e12a21.ctex"
 
-[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_xlhvv"]
-resource_name = "hope_holds_photo"
-load_path = "res://.godot/imported/photo_closeup.png-7ced178aac14a5e3852cdf729d90eb51.ctex"
-
 [sub_resource type="Animation" id="Animation_xlhvv"]
 length = 0.001
 tracks/0/type = "value"
@@ -177,7 +173,6 @@ portrait_neutral = SubResource("CompressedTexture2D_cahmt")
 portrait_look_right = SubResource("CompressedTexture2D_7ov86")
 portrait_look_left = SubResource("CompressedTexture2D_k80kn")
 portrait_musing = SubResource("CompressedTexture2D_7hd0a")
-portrait_holds_photo = SubResource("CompressedTexture2D_xlhvv")
 
 [node name="SubViewport" type="SubViewport" parent="." unique_id=1971129550]
 handle_input_locally = false

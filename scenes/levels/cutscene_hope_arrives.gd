@@ -16,7 +16,6 @@ extends SubViewportContainer
 @export var portrait_musing: Texture2D
 @export var portrait_warm: Texture2D
 @export var portrait_determined: Texture2D
-@export var portrait_holds_photo: Texture2D
 
 func _ready() -> void:
 	bg_landscape.visible = true
@@ -42,7 +41,7 @@ func _on_dialogic_signal(arg: String) -> void:
 		"hope_determined":
 			if portrait_determined: hope.texture = portrait_determined
 		"hope_holds_photo":
-			if portrait_holds_photo: hope.texture = portrait_holds_photo
+			_show_photo_closeup()
 		"bus_depart":
 			_play_bus_departure()
 		"show_photo_closeup":
